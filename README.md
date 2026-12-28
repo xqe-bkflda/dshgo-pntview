@@ -4,9 +4,9 @@
 
 一句话就能让 AI 帮你装软件、下文件、开浏览器、写代码、点界面、看桌面。它把 Windows 的屏幕、键盘鼠标、文件系统、命令行全部接进 DSH，AI 看到的就是你看到的那块桌面。
 
-![pnt_snap 实际截图](screenshot.jpg)
+![AI 自己写的 exe 跑在手机里的 Windows 11 上](screenshot.jpg)
 
-*<sub>上面这张是 pnt_snap 抓到的 PocketNT 桌面：Windows 11 ARM64，960×432，JPEG</sub>*
+*<sub>截图里的 hello-arm64.exe 是 AI 自己写的：自己打开应用、自己点击界面、自己上传到手机里的 Windows 11 上运行。</sub>*
 
 ---
 
