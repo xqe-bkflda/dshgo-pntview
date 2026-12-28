@@ -1,6 +1,6 @@
 {
   "name": "dshgo-pntview",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "main": "lib/index.js",
   "description": "DSH Go 手机端插件：让 AI 直接操控 PocketNT Windows 11 虚拟机（屏幕转发 / 截图 / 键鼠 / 文件 / 命令 / 后台下载）",
