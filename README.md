@@ -69,28 +69,6 @@ PocketNT 本体和 Windows 镜像不在这个仓库里，插件只负责驱动�
 
 ---
 
-## 用起来
-
-```
-你：看看现在桌面上是什么
-AI：pnt_snap() → 存一张图
-
-你：打开开始菜单，搜 notepad 打开，写个 hello.txt
-AI：pnt_tap(打开开始菜单)
-    pnt_text("notepad")
-    pnt_key("Enter")
-    pnt_text("hello")
-    pnt_key("ctrl+s")
-
-你：帮我装个 7-Zip
-AI：pnt_deploy(target="7zip")
-
-你：在 Windows 里跑一下 ipconfig
-AI：pnt_exec(cmd="ipconfig")
-```
-
----
-
 ## 工具清单（26 个）
 
 ### 看与操作
