@@ -54,9 +54,9 @@ static std::wstring exe_dir_w();
 static void pnt_log(const char *fmt, ...);
 
 // ---- autostart ------------------------------------------------------------------------------
-// First run: register pntview (and pntwatch, if it sits next to it) under
-// HKCU\Software\Microsoft\Windows\CurrentVersion\Run. PocketNT 0.2.5+ runs the Run keys
-// after the desktop is up; older shells use startup folders instead.
+// Only the watchdog goes on autostart: pntview itself is started (and restarted) by
+// pntwatch, so the user just has to run pntwatch.exe once. PocketNT 0.2.5+ runs the Run
+// keys after the desktop is up; older shells use startup folders instead.
 static bool run_value_matches(HKEY key, const wchar_t *name, const std::wstring &want) {
     wchar_t buf[2 * MAX_PATH] = {};
     DWORD bytes = sizeof buf, type = 0;
@@ -66,29 +66,18 @@ static bool run_value_matches(HKEY key, const wchar_t *name, const std::wstring 
 }
 
 static void ensure_autostart() {
-    wchar_t exeW[MAX_PATH] = {};
-    DWORD n = GetModuleFileNameW(nullptr, exeW, MAX_PATH);
-    if (!n) return;
-    std::wstring exe(exeW, n);
     std::wstring dir = exe_dir_w();
     std::wstring ldir = dir;
     for (auto &c : ldir) c = static_cast<wchar_t>(towlower(c));
-    if (ldir.size() >= 8 && ldir.compare(ldir.size() - 8, 8, L"\\startup") == 0) {
+    if (ldir.size() >= 8 && ldir.compare(ldir.size() - 8, 8, L"\\startup") == 0)
         dir = dir.substr(0, dir.size() - 8);
-        exe = dir + L"\\pntview.exe";
-    }
     HKEY key = nullptr;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0,
                         nullptr, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS ||
         !key)
         return;
-    std::wstring view = L"\"" + exe + L"\"";
-    if (!run_value_matches(key, L"PocketNTView", view)) {
-        if (RegSetValueExW(key, L"PocketNTView", 0, REG_SZ,
-                           reinterpret_cast<const BYTE *>(view.c_str()),
-                           static_cast<DWORD>((view.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS)
-            pnt_log("autostart added: %S", exe.c_str());
-    }
+    // Older builds registered pntview itself; drop that so only the watchdog owns autostart.
+    RegDeleteValueW(key, L"PocketNTView");
     std::wstring watch = dir + L"\\pntwatch.exe";
     if (GetFileAttributesW(watch.c_str()) != INVALID_FILE_ATTRIBUTES) {
         std::wstring wview = L"\"" + watch + L"\"";

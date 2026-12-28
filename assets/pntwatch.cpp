@@ -27,6 +27,38 @@ static void slog(const std::wstring& dir, const char* line) {
     fclose(fp);
 }
 
+static std::wstring base_dir() {
+    std::wstring d = dir_of_self();
+    std::wstring low = d;
+    for (auto &c : low) c = (wchar_t)towlower(c);
+    if (low.size() >= 8 && low.compare(low.size() - 8, 8, L"\\startup") == 0) d = d.substr(0, d.size() - 8);
+    return d;
+}
+
+static void ensure_autostart(const std::wstring& dir) {
+    std::wstring watch = dir + L"\\pntwatch.exe";
+    if (GetFileAttributesW(watch.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    HKEY key = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0,
+                        nullptr, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS || !key)
+        return;
+    std::wstring val = L"\"" + watch + L"\"";
+    wchar_t buf[2 * MAX_PATH] = {};
+    DWORD bytes = sizeof buf, type = 0;
+    bool same = false;
+    if (RegQueryValueExW(key, L"PocketNTWatch", nullptr, &type, (BYTE *)buf, &bytes) == ERROR_SUCCESS &&
+        (type == REG_SZ || type == REG_EXPAND_SZ))
+        same = _wcsicmp(buf, val.c_str()) == 0;
+    if (!same) {
+        if (RegSetValueExW(key, L"PocketNTWatch", 0, REG_SZ, (const BYTE *)val.c_str(),
+                           (DWORD)((val.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS)
+            slog(dir, "autostart: PocketNTWatch registered");
+    }
+    // Old versions registered pntview itself; only the watchdog should autostart now.
+    RegDeleteValueW(key, L"PocketNTView");
+    RegCloseKey(key);
+}
+
 static DWORD find_pntview() {
     DWORD found = 0;
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -76,18 +108,16 @@ static bool hb_age_seconds(const std::wstring& p, double& age) {
 }
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
-    std::wstring dir = dir_of_self();
-    std::wstring lower = dir;
-    for (auto &c : lower) c = (wchar_t)towlower(c);
-    if (lower.size() >= 8 && lower.compare(lower.size() - 8, 8, L"\\startup") == 0) dir = dir.substr(0, dir.size() - 8);
+    const std::wstring dir = base_dir();
     HANDLE mtx = CreateMutexW(nullptr, TRUE, L"Local\\PocketNTPntwatch");
     if (mtx && GetLastError() == ERROR_ALREADY_EXISTS) { slog(dir, "watchdog already running"); return 0; }
     std::wstring hbp = dir + L"\\pntview.conf.hb";
     std::wstring exe = dir + L"\\pntview.exe";
+    ensure_autostart(dir);
     slog(dir, "watchdog start");
+    // Check right away so pntview is up as soon as the user launches the watchdog.
     unsigned long long lastSpawn = 0, staleSince = 0;
     for (;;) {
-        Sleep(2000);
         unsigned long long now = GetTickCount64();
         DWORD pid = find_pntview();
         if (!pid) {
@@ -103,12 +133,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         double age = -1;
         bool have = hb_age_seconds(hbp, age);
         bool stale = !have || age > 20.0;
-        if (!stale) { staleSince = 0; continue; }
-        if (!staleSince) { staleSince = now; continue; }
+        if (!stale) { staleSince = 0; Sleep(2000); continue; }
+        if (!staleSince) { staleSince = now; Sleep(2000); continue; }
         // Only restart after the staleness has lasted a while, and give a freshly
         // spawned pntview time to write its first heartbeat.
-        if (now - staleSince < 8000) continue;
-        if (lastSpawn && now - lastSpawn < 12000) continue;
+        if (now - staleSince < 8000) { Sleep(2000); continue; }
+        if (lastSpawn && now - lastSpawn < 12000) { Sleep(2000); continue; }
         char msg[200];
         snprintf(msg, sizeof msg, "heartbeat stale (have=%d age=%.1fs): restarting", have ? 1 : 0, age);
         slog(dir, msg);

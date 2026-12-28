@@ -16,7 +16,7 @@
 - **操作**：点击、双击、右键、拖拽、滚轮、组合键、逐字输入。AI 按屏幕坐标操作，和手点一样。
 - **管机器**：执行 cmd 命令、启动程序、查杀进程、读写文件、手机与 Windows 互传、压缩解压。
 - **装软件**：一句话让 AI 帮你装 7-Zip、PaleMoon 浏览器、VLC 播放器；pnt_vm 后台下载 PocketNT APK 和 Windows 11 镜像。
-- **免维护**：看门狗 pntwatch.exe 自动拉起挂掉或卡死的 pntview.exe；首次运行自动写入开机自启。
+- **免维护**：双击一次看门狗 pntwatch.exe，它会自动拉起挂掉或卡死的 pntview.exe，并把自己写入开机自启。
 
 ---
 
@@ -59,7 +59,7 @@ PocketNT 本体和 Windows 镜像不在这个仓库里，插件只负责驱动�
 
 对 AI 说「部署 pntview」，它会把 pntview.exe、pntwatch.exe 复制到 Windows 的 D:\PocketNT\。
 
-首次需要在 Windows 里手动运行一次 D:\PocketNT\pntview.exe（双击，或在资源管理器里打开），它会写入开机自启项；之后每次打开 PocketNT 虚拟机随桌面自动启动。
+首次在 Windows 里双击运行一次 D:\PocketNT\pntwatch.exe 即可：看门狗发现 pntview.exe 没在运行，会立刻自己把它拉起来，并把看门狗自己写入开机自启项。之后每次打开 PocketNT 虚拟机，看门狗随桌面启动，自动拉起 pntview.exe。
 
 ### 3. 确认连接
 
@@ -126,7 +126,7 @@ PocketNT 本体和 Windows 镜像不在这个仓库里，插件只负责驱动�
 
 ## 面板与浏览器
 
-- 原生面板显示用户名、端口、系统、管理员状态，可以改端口并保存、刷新、复制密钥。
+- 原生面板显示用户名、端口、系统、管理员状态，可以改端口并保存、刷新、复制链接地址。
 - 手机浏览器打开 http://127.0.0.1:<port>/?key=<key>，看实时画面并用鼠标键盘操作。
 - 局域网设备用 pnt_lan action=on 得到的地址和一次性密钥访问，密钥每次插件启动重新生成。
 
@@ -135,8 +135,8 @@ PocketNT 本体和 Windows 镜像不在这个仓库里，插件只负责驱动�
 ## 看门狗与自启动
 
 - pntview.exe 每 2 秒写心跳到 D:\PocketNT\pntview.conf.hb（先写临时文件再原子替换）。
-- pntwatch.exe 每 2 秒检查：pntview 进程没了就启动它；心跳文件修改时间超过 20 秒、持续 8 秒未恢复就结束并重启 pntview。新启动的 pntview 有 12 秒宽限。看门狗用互斥量保证单实例。
-- pntview.exe 首次运行把 PocketNTView、PocketNTWatch 写入当前用户的 HKCU\Software\Microsoft\Windows\CurrentVersion\Run，PocketNT 0.2.5+ 会在桌面起来后执行。
+- 看门狗启动后立即检查一次，之后每 2 秒检查：pntview 进程没了就启动它；心跳文件修改时间超过 20 秒、持续 8 秒未恢复就结束并重启 pntview。新启动的 pntview 有 12 秒宽限。看门狗用互斥量保证单实例。
+- 看门狗把自己（PocketNTWatch）写入当前用户的 HKCU\Software\Microsoft\Windows\CurrentVersion\Run，PocketNT 0.2.5+ 会在桌面起来后执行；同时删掉旧版本留下的 PocketNTView 自启项，自启动只走看门狗。
 - 插件不创建桌面快捷方式。
 
 ---
@@ -163,10 +163,10 @@ maxwidth=960
 
 | 症状 | 原因 / 处理 |
 |---|---|
-| `pnt_status` 连不上 | Windows 里没运行 pntview.exe；或者端口不对。让 AI 执行 pnt_deploy pntview 放好文件，再在 Windows 里手动运行一次 D:\PocketNT\pntview.exe |
+| `pnt_status` 连不上 | Windows 里没运行 pntwatch.exe / pntview.exe；或者端口不对。让 AI 执行 pnt_deploy pntview 放好文件，再在 Windows 里双击一次 D:\PocketNT\pntwatch.exe |
 | 鉴权失败 401 | pntview.conf 里的密钥和运行中的 pntview 不一致。重启 pntview.exe |
 | pntview 被杀后不恢复 | pntwatch.exe 没在跑。重新运行 D:\PocketNT\pntwatch.exe |
-| 打开虚拟机后没自动启动 | 首次需要手动运行一次 pntview.exe 写入自启项；PocketNT 0.2.5 以下不支持 Run 键 |
+| 打开虚拟机后没自动启动 | 首次需要双击运行一次 pntwatch.exe 写入自启项；PocketNT 0.2.5 以下不支持 Run 键 |
 | 画面很卡/很糊 | pnt_config 调低 fps / quality / maxwidth |
 | 工具列表里没有 `pnt_*` | 插件没加载。重启 DSH Go 引擎 |
 
