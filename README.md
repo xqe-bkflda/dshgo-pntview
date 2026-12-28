@@ -4,7 +4,7 @@
 
 一句话就能让 AI 帮你装软件、下文件、开浏览器、写代码、点界面、看桌面。它把 Windows 的屏幕、键盘鼠标、文件系统、命令行全部接进 DSH，AI 看到的就是你看到的那块桌面。
 
-> 这是 [DSH Go](https://github.com/xqe-bkflda) 手机 App 的本地插件，不是 Cordis 插件，也不是桌面端插件。
+> 这是 DSH Go 手机 App 的本地插件，不是 Cordis 插件，也不是桌面端插件。
 
 ![pnt_snap 实际截图](screenshot.jpg)
 
@@ -17,7 +17,7 @@
 - **看桌面**：pnt_snap 抓帧，浏览器打开实时 MJPEG 流，局域网设备也能看。
 - **操作**：点击、双击、右键、拖拽、滚轮、组合键、逐字输入。AI 按屏幕坐标操作，和手点一样。
 - **管机器**：执行 cmd 命令、启动程序、查杀进程、读写文件、手机与 Windows 互传、压缩解压。
-- **装环境**：pnt_vm 后台下载 PocketNT APK 和 Windows 11 镜像；pnt_deploy 装 7-Zip、PaleMoon、VLC。
+- **装软件**：一句话让 AI 帮你装 7-Zip、PaleMoon 浏览器、VLC 播放器；pnt_vm 后台下载 PocketNT APK 和 Windows 11 镜像。
 - **免维护**：看门狗 pntwatch.exe 自动拉起挂掉或卡死的 pntview.exe；首次运行自动写入开机自启。
 
 ---
