@@ -1,10 +1,9 @@
 {
   "name": "dshgo-pntview",
   "version": "1.0.0",
-  "private": true,
   "type": "module",
   "main": "lib/index.js",
-  "description": "DSH Go 手机端插件：PocketNT 屏幕转发 pntview（状态 / 部署 / 截图 / 输入 / 自启动）",
+  "description": "DSH Go 手机端插件：让 AI 直接操控 PocketNT Windows 11 虚拟机（屏幕转发 / 截图 / 键鼠 / 文件 / 命令 / 后台下载）",
   "keywords": [
     "dsh-go",
     "dsh-plugin",
@@ -46,5 +45,18 @@
         }
       ]
     }
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xqe-bkflda/dshgo-pntview.git"
+  },
+  "homepage": "https://github.com/xqe-bkflda/dshgo-pntview#readme",
+  "files": [
+    "lib",
+    "assets",
+    "install.sh",
+    "README.md",
+    "LICENSE",
+    "screenshot.jpg"
+  ]
 }

@@ -22,18 +22,16 @@
 
 ## 装插件
 
-一行：
+在 DSH Go 的「插件 → 社区目录 / DSH Go 市场」里搜 `dshgo-pntview` 一键安装，或命令行：
+
+```sh
+dsh plugin --profile web add dshgo-pntview
+```
+
+也可以一行脚本安装：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/xqe-bkflda/dshgo-pntview/main/install.sh | sh
-```
-
-或者手动：
-
-```bash
-git clone https://github.com/xqe-bkflda/dshgo-pntview.git
-cp -r dshgo-pntview "$DSH_HOME/dsh-go/plugins/dshgo-pntview"
-dsh plugin --profile web add "$DSH_HOME/dsh-go/plugins/dshgo-pntview"
 ```
 
 **装完在 DSH Go 的「引擎」页重启一次引擎。**
