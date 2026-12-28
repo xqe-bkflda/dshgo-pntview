@@ -4,8 +4,6 @@
 
 一句话就能让 AI 帮你装软件、下文件、开浏览器、写代码、点界面、看桌面。它把 Windows 的屏幕、键盘鼠标、文件系统、命令行全部接进 DSH，AI 看到的就是你看到的那块桌面。
 
-> 这是 DSH Go 手机 App 的本地插件，不是 Cordis 插件，也不是桌面端插件。
-
 ![pnt_snap 实际截图](screenshot.jpg)
 
 *<sub>上面这张是 pnt_snap 抓到的 PocketNT 桌面：Windows 11 ARM64，960×432，JPEG</sub>*
@@ -48,24 +46,36 @@ PocketNT 本体和 Windows 镜像不在这个仓库里，插件只负责驱动�
 
 ### 1. 下载 APK 和镜像
 
-对 AI 说一句「帮我准备 PocketNT 的 APK 和 Windows 镜像」，它会调用 pnt_vm op=start：
+对 AI 说一句「帮我准备 PocketNT 的 APK 和 Windows 镜像」：
 
-- 解析 PocketNT 最新 Release，下载 APK 到 /sdcard/Download/DSH-Go/；
+- 后台解析 PocketNT 最新 Release，下载 APK 到 /sdcard/Download/DSH-Go/；
 - 同时按 32 线程分段下载对应的 Windows 11 简体中文镜像到 /sdcard/Download/PocketNT/；
 - APK 下完立刻提示你安装，镜像继续在后台下，不阻塞对话；
-- pnt_vm op=status 看进度，pnt_vm op=cancel 中断并删除未完成的文件。
+- 随时可以问 AI「下载进度怎么样了」，不想下了就说「中断下载」并删除未完成的文件。
 
 也可以自己去 [PocketNT Releases](https://github.com/everettjf/PocketNT/releases) 下 APK，首次打开 App 按引导导入镜像。
 
-### 2. 装 pntview
+### 2. 部署 pntview
 
-对 AI 说「部署 pntview」，它会调用 pnt_deploy pntview，把 pntview.exe、pntwatch.exe 复制到 Windows 的 D:\PocketNT\。
+对 AI 说「部署 pntview」，它会把 pntview.exe、pntwatch.exe 复制到 Windows 的 D:\PocketNT\。
 
-然后在 Windows 里运行一次 D:\PocketNT\pntview.exe，或者让 AI 执行 pnt_run path="D:\PocketNT\pntview.exe"。首次运行会写入自启动项，之后每次打开虚拟机随桌面自动启动。
+首次需要在 Windows 里手动运行一次 D:\PocketNT\pntview.exe（双击，或在资源管理器里打开），它会写入开机自启项；之后每次打开 PocketNT 虚拟机随桌面自动启动。
 
 ### 3. 确认连接
 
-pnt_status 或面板里看到端口、系统、分辨率就通了。默认监听 127.0.0.1:8590，密钥在 D:\PocketNT\pntview.conf（手机里 /sdcard/PocketNT/pntview.conf）。
+面板或 pnt_status 里看到端口、系统、分辨率就通了。默认监听 127.0.0.1:8590，密钥在 D:\PocketNT\pntview.conf（手机里 /sdcard/PocketNT/pntview.conf）。
+
+---
+
+## 让 AI 帮你装软件和准备环境
+
+连上之后，装软件不用自己动手，直接对 AI 说：
+
+- 「帮我装个 7-Zip」→ 安装内置 7-Zip ARM64
+- 「帮我装个浏览器」→ 下载 PaleMoon 64 位
+- 「帮我装个播放器」→ 下载 VLC
+- 「帮我在 Windows 里下载安装 XX 软件」→ 操作浏览器、命令行完成下载和安装
+- 「下载进度怎么样了」→ 查看后台下载进度，也能随时中断并清理
 
 ---
 
@@ -153,7 +163,7 @@ maxwidth=960
 
 | 症状 | 原因 / 处理 |
 |---|---|
-| `pnt_status` 连不上 | Windows 里没运行 pntview.exe；或者端口不对。让 AI 执行 pnt_deploy pntview 再 pnt_run 一次 |
+| `pnt_status` 连不上 | Windows 里没运行 pntview.exe；或者端口不对。让 AI 执行 pnt_deploy pntview 放好文件，再在 Windows 里手动运行一次 D:\PocketNT\pntview.exe |
 | 鉴权失败 401 | pntview.conf 里的密钥和运行中的 pntview 不一致。重启 pntview.exe |
 | pntview 被杀后不恢复 | pntwatch.exe 没在跑。重新运行 D:\PocketNT\pntwatch.exe |
 | 打开虚拟机后没自动启动 | 首次需要手动运行一次 pntview.exe 写入自启项；PocketNT 0.2.5 以下不支持 Run 键 |
