@@ -15,7 +15,7 @@
 - **看桌面**：pnt_snap 抓帧，浏览器打开实时 MJPEG 流，局域网设备也能看。
 - **操作**：点击、双击、右键、拖拽、滚轮、组合键、逐字输入。AI 按屏幕坐标操作，和手点一样。
 - **管机器**：执行 cmd 命令、启动程序、查杀进程、读写文件、手机与 Windows 互传、压缩解压。
-- **装软件**：一句话让 AI 帮你装 7-Zip、PaleMoon 浏览器、VLC 播放器；pnt_vm 后台下载 PocketNT APK 和 Windows 11 镜像。
+- **装软件**：一句话让 AI 帮你装 7-Zip、PaleMoon 浏览器、VLC 播放器；pnt_apk 和 pnt_image 分别后台下载 PocketNT APK 和 Windows 11 镜像。
 - **免维护**：双击一次看门狗 pntwatch.exe，它会自动拉起挂掉或卡死的 pntview.exe，并把自己写入开机自启。
 
 ---
@@ -46,14 +46,14 @@ PocketNT 本体和 Windows 镜像不在这个仓库里，插件只负责驱动�
 
 ### 1. 下载 APK 和镜像
 
-对 AI 说一句「帮我准备 PocketNT 的 APK 和 Windows 镜像」：
+对 AI 说一句「帮我准备 PocketNT 的 APK 和 Windows 镜像」，AI 会先调 pnt_help 拿到准备指引，然后让你四选一：
 
-- 后台解析 PocketNT 最新 Release，下载 APK 到 /sdcard/Download/DSH-Go/；
-- 同时按 32 线程分段下载对应的 Windows 11 简体中文镜像到 /sdcard/Download/PocketNT/；
-- APK 下完立刻提示你安装，镜像继续在后台下，不阻塞对话；
-- 随时可以问 AI「下载进度怎么样了」，不想下了就说「中断下载」并删除未完成的文件。
+- 自己下载 APK 和镜像：AI 只把 exe 放进 D:\PocketNT\；
+- 自己下载 APK，AI 下载镜像：AI 调 pnt_image 后台下载；
+- 自己下载镜像，AI 下载 APK：AI 调 pnt_apk 后台下载；
+- 两个都让 AI 下载：pnt_apk、pnt_image 分别启动后台任务。
 
-也可以自己去 [PocketNT Releases](https://github.com/everettjf/PocketNT/releases) 下 APK，首次打开 App 按引导导入镜像。
+APK 下载到 /sdcard/Download/DSH-Go/，Windows 11 简体中文镜像下载到 /sdcard/Download/PocketNT/。两个下载互相独立，都可以随时问「下载进度怎么样了」，也可以单独中断并删除未完成的文件。也可以自己去 [PocketNT Releases](https://github.com/everettjf/PocketNT/releases) 下 APK，首次打开 App 按引导导入镜像。
 
 ### 2. 部署 pntview
 
@@ -76,10 +76,11 @@ PocketNT 本体和 Windows 镜像不在这个仓库里，插件只负责驱动�
 - 「帮我装个播放器」→ 下载 VLC
 - 「帮我在 Windows 里下载安装 XX 软件」→ 操作浏览器、命令行完成下载和安装
 - 「下载进度怎么样了」→ 查看后台下载进度，也能随时中断并清理
+- 「帮我准备 PocketNT 的 APK 和 Windows 镜像」→ AI 先给指引，让你选择自己下哪部分、它下哪部分
 
 ---
 
-## 工具清单（26 个）
+## 工具清单（28 个）
 
 ### 看与操作
 
@@ -114,9 +115,11 @@ PocketNT 本体和 Windows 镜像不在这个仓库里，插件只负责驱动�
 
 | 工具 | 说明 |
 |---|---|
-| `pnt_vm` | op=start 下载 APK 和 Windows 镜像，op=status 查进度，op=cancel 中断并删文件 |
+| `pnt_apk` | op=start 后台下载最新 PocketNT APK，op=status 查进度，op=cancel 中断并删未完成文件 |
+| `pnt_image` | op=start 后台下载对应的 Windows 11 简体中文镜像，op=status 查进度，op=cancel 中断并删未完成文件 |
+| `pnt_help` | 返回 PocketNT 环境准备指引（英文）：APK/镜像由用户自己下还是 AI 后台下，以及能帮装的软件 |
 | `pnt_deploy` | pntview 复制 pntview/pntwatch；7zip 装内置 7-Zip；browser 下 PaleMoon；vlc 下 VLC；status 看任务 |
-| `pnt_jobs` | 查看 pnt_deploy 后台任务进度、速度、阶段、错误 |
+| `pnt_jobs` | 查看后台任务（pnt_deploy、pnt_apk、pnt_image）进度、速度、阶段、错误 |
 | `pnt_revive` | 检查 pntview 是否存活，端口不响应且心跳停止时提示由 pntwatch 处理 |
 | `pnt_log` | 读 D:\PocketNT\pntview.log 尾部 |
 | `pnt_lan` | 局域网转发到 0.0.0.0:8591 |
@@ -177,9 +180,9 @@ maxwidth=960
 ```
 dshgo-pntview/
 ├── lib/
-│   ├── index.js        # 26 个工具、原生面板、配置读写、任务调度
+│   ├── index.js        # 28 个工具、原生面板、配置读写、任务调度
 │   ├── dl_worker.mjs   # pnt_deploy 后台下载与安装
-│   ├── vm_worker.mjs   # pnt_vm 后台：解析版本、下载 APK 与镜像
+│   ├── vm_worker.mjs   # pnt_apk / pnt_image 后台：解析版本、下载 APK 或镜像
 │   └── lan.js          # 局域网代理、一次性密钥、观看页
 ├── assets/
 │   ├── pntview.cpp     # Windows 侧抓屏 + HTTP 服务
