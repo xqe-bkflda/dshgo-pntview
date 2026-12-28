@@ -1,6 +1,7 @@
-// pntwatch: a small Windows (ARM64, PocketNT) watchdog for pntview.exe.
-// pntview writes D:\PocketNT\pntview.hb every 2 s with GetTickCount64(). When that
-// number stops moving (pntview hung or gone), pntwatch kills and restarts pntview.
+// pntwatch: Windows (ARM64, PocketNT) watchdog for pntview.exe.
+// One instance only. Checks every 2s whether pntview.exe exists and its heartbeat
+// file (D:\PocketNT\pntview.conf.hb, rewritten by pntview every 2s) is fresh; if the
+// process is gone it starts it again, if it hangs it kills and restarts it.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <tlhelp32.h>
@@ -26,68 +27,97 @@ static void slog(const std::wstring& dir, const char* line) {
     fclose(fp);
 }
 
+static DWORD find_pntview() {
+    DWORD found = 0;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return 0;
+    PROCESSENTRY32W pe{}; pe.dwSize = sizeof pe;
+    if (Process32FirstW(snap, &pe)) do {
+        if (_wcsicmp(pe.szExeFile, L"pntview.exe") == 0) { found = pe.th32ProcessID; break; }
+    } while (Process32NextW(snap, &pe));
+    CloseHandle(snap);
+    return found;
+}
+
+static void kill_all_pntview() {
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W pe{}; pe.dwSize = sizeof pe;
+        if (Process32FirstW(snap, &pe)) do {
+            if (_wcsicmp(pe.szExeFile, L"pntview.exe") == 0) {
+                HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, pe.th32ProcessID);
+                if (h) { TerminateProcess(h, 1); CloseHandle(h); }
+            }
+        } while (Process32NextW(snap, &pe));
+        CloseHandle(snap);
+    }
+}
+
+static bool spawn_view(const std::wstring& dir, const std::wstring& exe) {
+    STARTUPINFOW si{}; si.cb = sizeof si;
+    PROCESS_INFORMATION pi{};
+    wchar_t eline[512];
+    wcsncpy(eline, exe.c_str(), 511); eline[511] = 0;
+    bool ok = CreateProcessW(exe.c_str(), eline, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &si, &pi) != 0;
+    if (ok) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+    return ok;
+}
+
+// Age in seconds of the heartbeat file's last write, using the file system clock so a
+// concurrently rewritten file can never read as "missing".
+static bool hb_age_seconds(const std::wstring& p, double& age) {
+    WIN32_FILE_ATTRIBUTE_DATA d{};
+    if (!GetFileAttributesExW(p.c_str(), GetFileExInfoStandard, &d)) return false;
+    ULARGE_INTEGER m; m.LowPart = d.ftLastWriteTime.dwLowDateTime; m.HighPart = d.ftLastWriteTime.dwHighDateTime;
+    FILETIME nf; GetSystemTimeAsFileTime(&nf);
+    ULARGE_INTEGER n; n.LowPart = nf.dwLowDateTime; n.HighPart = nf.dwHighDateTime;
+    age = n.QuadPart > m.QuadPart ? double(n.QuadPart - m.QuadPart) / 1e7 : 0.0;
+    return true;
+}
+
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     std::wstring dir = dir_of_self();
-    // When started from D:\PocketNT\startup, use the parent folder.
     std::wstring lower = dir;
     for (auto &c : lower) c = (wchar_t)towlower(c);
     if (lower.size() >= 8 && lower.compare(lower.size() - 8, 8, L"\\startup") == 0) dir = dir.substr(0, dir.size() - 8);
+    HANDLE mtx = CreateMutexW(nullptr, TRUE, L"Local\\PocketNTPntwatch");
+    if (mtx && GetLastError() == ERROR_ALREADY_EXISTS) { slog(dir, "watchdog already running"); return 0; }
     std::wstring hbp = dir + L"\\pntview.conf.hb";
     std::wstring exe = dir + L"\\pntview.exe";
     slog(dir, "watchdog start");
-    Sleep(20000);
-    unsigned long long started = GetTickCount64();
-    int faults = 0;
+    unsigned long long lastSpawn = 0, staleSince = 0;
     for (;;) {
-        Sleep(4000);
+        Sleep(2000);
         unsigned long long now = GetTickCount64();
-        unsigned long long tick = 0;
-        int have = 0;
-        FILE* fp = _wfopen(hbp.c_str(), L"rb");
-        if (fp) {
-            if (fscanf(fp, "%llu", &tick) == 1) have = 1;
-            fclose(fp);
+        DWORD pid = find_pntview();
+        if (!pid) {
+            char msg[128]; snprintf(msg, sizeof msg, "pntview missing: starting (now=%llu)", now);
+            slog(dir, msg);
+            bool ok = spawn_view(dir, exe);
+            slog(dir, ok ? "started pntview" : "start pntview failed");
+            lastSpawn = GetTickCount64();
+            staleSince = 0;
+            Sleep(2000);
+            continue;
         }
-        // Fresh heartbeat = pntview is alive. The tick it writes is GetTickCount64 of the same
-        // Windows session, so `now - tick` is how long ago it last wrote.
-        bool stale;
-        if (have && tick <= now + 1000) stale = (now > tick + 20000);
-        else stale = (now - started > 45000);  // no heartbeat file yet / nonsense
-        if (!stale) { faults = 0; continue; }
-        ++faults;
-        if (faults < 2) continue;  // wait one extra cycle before acting
-        faults = 0;
-        char msg[160];
-        snprintf(msg, sizeof msg, "stale heartbeat (have=%d, tick=%llu, now=%llu): restarting",
-                 have, tick, now);
+        double age = -1;
+        bool have = hb_age_seconds(hbp, age);
+        bool stale = !have || age > 20.0;
+        if (!stale) { staleSince = 0; continue; }
+        if (!staleSince) { staleSince = now; continue; }
+        // Only restart after the staleness has lasted a while, and give a freshly
+        // spawned pntview time to write its first heartbeat.
+        if (now - staleSince < 8000) continue;
+        if (lastSpawn && now - lastSpawn < 12000) continue;
+        char msg[200];
+        snprintf(msg, sizeof msg, "heartbeat stale (have=%d age=%.1fs): restarting", have ? 1 : 0, age);
         slog(dir, msg);
-        // kill the hung instance, wait, start a fresh one
-        {
-            HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-            if (snap != INVALID_HANDLE_VALUE) {
-                PROCESSENTRY32W pe{}; pe.dwSize = sizeof pe;
-                if (Process32FirstW(snap, &pe)) do {
-                    if (_wcsicmp(pe.szExeFile, L"pntview.exe") == 0) {
-                        HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, pe.th32ProcessID);
-                        if (h) { TerminateProcess(h, 1); CloseHandle(h); }
-                    }
-                } while (Process32NextW(snap, &pe));
-                CloseHandle(snap);
-            }
-        }
-        Sleep(2500);
-        STARTUPINFOW si2{}; si2.cb = sizeof si2;
-        PROCESS_INFORMATION pi2{};
-        wchar_t eline[512];
-        wcsncpy(eline, exe.c_str(), 511); eline[511] = 0;
-        if (CreateProcessW(exe.c_str(), eline, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &si2, &pi2)) {
-            slog(dir, "restarted pntview");
-            CloseHandle(pi2.hThread); CloseHandle(pi2.hProcess);
-        } else {
-            char e[64]; snprintf(e, sizeof e, "restart failed, err %lu", GetLastError());
-            slog(dir, e);
-        }
-        started = GetTickCount64();
-        Sleep(8000);
+        kill_all_pntview();
+        Sleep(1500);
+        bool ok = spawn_view(dir, exe);
+        slog(dir, ok ? "restarted pntview" : "restart failed");
+        lastSpawn = GetTickCount64();
+        staleSince = 0;
+        Sleep(2000);
     }
 }

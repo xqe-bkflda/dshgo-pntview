@@ -23,6 +23,8 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
+#include <shobjidl.h>
 #include <tlhelp32.h>
 #include <psapi.h>
 
@@ -45,6 +47,59 @@ static std::wstring exe_dir_w() {
     std::wstring s(path, n);
     size_t slash = s.find_last_of(L"\\/");
     return slash == std::wstring::npos ? std::wstring(L".") : s.substr(0, slash);
+}
+
+static std::wstring exe_dir_w();
+
+static void pnt_log(const char *fmt, ...);
+
+// ---- autostart ------------------------------------------------------------------------------
+// First run: register pntview (and pntwatch, if it sits next to it) under
+// HKCU\Software\Microsoft\Windows\CurrentVersion\Run. PocketNT 0.2.5+ runs the Run keys
+// after the desktop is up; older shells use startup folders instead.
+static bool run_value_matches(HKEY key, const wchar_t *name, const std::wstring &want) {
+    wchar_t buf[2 * MAX_PATH] = {};
+    DWORD bytes = sizeof buf, type = 0;
+    if (RegQueryValueExW(key, name, nullptr, &type, reinterpret_cast<BYTE *>(buf), &bytes) != ERROR_SUCCESS) return false;
+    if (type != REG_SZ && type != REG_EXPAND_SZ) return false;
+    return _wcsicmp(buf, want.c_str()) == 0;
+}
+
+static void ensure_autostart() {
+    wchar_t exeW[MAX_PATH] = {};
+    DWORD n = GetModuleFileNameW(nullptr, exeW, MAX_PATH);
+    if (!n) return;
+    std::wstring exe(exeW, n);
+    std::wstring dir = exe_dir_w();
+    std::wstring ldir = dir;
+    for (auto &c : ldir) c = static_cast<wchar_t>(towlower(c));
+    if (ldir.size() >= 8 && ldir.compare(ldir.size() - 8, 8, L"\\startup") == 0) {
+        dir = dir.substr(0, dir.size() - 8);
+        exe = dir + L"\\pntview.exe";
+    }
+    HKEY key = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0,
+                        nullptr, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS ||
+        !key)
+        return;
+    std::wstring view = L"\"" + exe + L"\"";
+    if (!run_value_matches(key, L"PocketNTView", view)) {
+        if (RegSetValueExW(key, L"PocketNTView", 0, REG_SZ,
+                           reinterpret_cast<const BYTE *>(view.c_str()),
+                           static_cast<DWORD>((view.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS)
+            pnt_log("autostart added: %S", exe.c_str());
+    }
+    std::wstring watch = dir + L"\\pntwatch.exe";
+    if (GetFileAttributesW(watch.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        std::wstring wview = L"\"" + watch + L"\"";
+        if (!run_value_matches(key, L"PocketNTWatch", wview)) {
+            if (RegSetValueExW(key, L"PocketNTWatch", 0, REG_SZ,
+                               reinterpret_cast<const BYTE *>(wview.c_str()),
+                               static_cast<DWORD>((wview.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS)
+                pnt_log("autostart added: %S", watch.c_str());
+        }
+    }
+    RegCloseKey(key);
 }
 
 static std::string w2u(const std::wstring &w) {
@@ -236,10 +291,12 @@ static void heartbeat_and_stats() {
     if (now - g_last_hb >= 2000) {
         g_last_hb = now;
         std::wstring p = conf_path() + L".hb";
-        FILE *f = _wfopen(p.c_str(), L"wb");
+        std::wstring tmp = p + L".tmp";
+        FILE *f = _wfopen(tmp.c_str(), L"wb");
         if (f) {
             fprintf(f, "%llu\n", now);
             fclose(f);
+            MoveFileExW(tmp.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING);
         }
     }
     if (now - g_last_stats >= 60000) {
@@ -1460,6 +1517,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         write_conf();
         pnt_log("created config %s (port %d)", w2u(conf_path()).c_str(), g_port);
     }
+
+    ensure_autostart();
 
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
