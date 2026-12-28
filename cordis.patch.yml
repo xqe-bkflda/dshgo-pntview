@@ -1,4 +1,4 @@
 # id: any unique id; name: must equal "name" in package.json.
 - insert:
-    - id: dsh-pntview
-      name: dsh-pntview
+    - id: dshgo-pntview
+      name: dshgo-pntview
