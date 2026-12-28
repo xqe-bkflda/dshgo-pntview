@@ -1,0 +1,50 @@
+{
+  "name": "dsh-pntview",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "description": "DSH Go 手机端插件：PocketNT 屏幕转发 pntview（状态 / 部署 / 截图 / 输入 / 自启动）",
+  "keywords": [
+    "dsh-go",
+    "dsh-plugin",
+    "pocketnt",
+    "pntview",
+    "screen"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "zh": "PocketNT 投屏",
+      "en": "PocketNT View"
+    },
+    "icon": "computer",
+    "wants": [],
+    "contributes": {
+      "panels": [
+        {
+          "id": "pntview",
+          "title": {
+            "zh": "PocketNT 投屏",
+            "en": "PocketNT View"
+          },
+          "icon": "computer",
+          "placement": [
+            "session.tab",
+            "features",
+            "chat.panel"
+          ]
+        }
+      ]
+    }
+  }
+}
