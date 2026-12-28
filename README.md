@@ -214,7 +214,6 @@ dshgo-pntview/
 
 ## 已知限制
 
-- 首次需要在 Windows 里手动运行一次 pntview.exe 写入自启项，之后随桌面自动启动。
 - 需要 PocketNT 已装好 Windows 11 ARM64 rootfs，只有 APK 不够。
 - PocketNT 已支持 x86 32 位程序；Store/UWP、打印、防火墙、任务计划等服务仍不可用；GPU 与 D3D11 表现依赖手机芯片。
 - 默认 10 fps，高帧率/高画质增加功耗。
