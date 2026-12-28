@@ -59,9 +59,9 @@ PocketNT 本体和 Windows 镜像不在这个仓库里，插件只负责驱动�
 
 ### 2. 装 pntview
 
-对 AI 说「部署 pntview」，它会调用 `pnt_deploy pntview`，把 `pntview.exe` 和 `pntwatch.exe` 复制到 `/sdcard/PocketNT/`（Windows 里是 `D:\PocketNT\`）。
+对 AI 说「部署 pntview」，它会调用 `pnt_deploy pntview`，把 `pntview.exe`、`pntwatch.exe` 复制到 Windows 的 `D:\PocketNT\`。
 
-然后在 Windows 里运行一次 `D:\PocketNT\pntview.exe`（或让 AI 执行 `pnt_run path="D:\PocketNT\pntview.exe"`）。首次运行会写入自启动项，之后每次打开虚拟机随桌面自动启动。
+然后在 Windows 里运行一次 `D:\PocketNT\pntview.exe`，或者让 AI 执行 `pnt_run path="D:\PocketNT\pntview.exe"`。首次运行会写入自启动项，之后每次打开虚拟机随桌面自动启动。
 
 ### 3. 确认连接
 
