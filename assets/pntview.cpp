@@ -813,7 +813,6 @@ static void do_fs(SOCKET s, const std::string &q, const HttpReq &req) {
         if (offset > static_cast<unsigned long long>(sz.QuadPart)) offset = static_cast<unsigned long long>(sz.QuadPart);
         unsigned long long avail = static_cast<unsigned long long>(sz.QuadPart) - offset;
         if (limit == 0 || limit > avail) limit = avail;
-        if (limit > (256ull << 20)) limit = 256ull << 20;
         LARGE_INTEGER pos;
         pos.QuadPart = static_cast<LONGLONG>(offset);
         SetFilePointerEx(h, pos, nullptr, FILE_BEGIN);
@@ -1385,8 +1384,13 @@ static DWORD WINAPI client_thread(void *arg) {
     // and closes without replying (shows up as random ECONNRESET on the client). Force blocking.
     u_long blocking = 0;
     ioctlsocket(s, FIONBIO, &blocking);
-    DWORD tv = 5000;
-    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char *>(&tv), sizeof tv);
+    // SO_RCVTIMEO is a per-recv timeout on Windows: it does not bound the whole upload.
+    // Reset it whenever bytes arrive, so a slow multi-GB body keeps going.
+    auto arm_recv = [&]() {
+        DWORD tv = 5000;
+        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char *>(&tv), sizeof tv);
+    };
+    arm_recv();
     int no = 1;
     setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char *>(&no), sizeof no);
     std::string data;
@@ -1395,6 +1399,7 @@ static DWORD WINAPI client_thread(void *arg) {
     for (;;) {
         int k = recv(s, buf, sizeof buf, 0);
         if (k <= 0) break;
+        arm_recv();
         data.append(buf, static_cast<size_t>(k));
         if (hdr_end == std::string::npos) {
             hdr_end = data.find("\r\n\r\n");
