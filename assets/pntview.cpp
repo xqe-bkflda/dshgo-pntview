@@ -1419,8 +1419,6 @@ static DWORD WINAPI client_thread(void *arg) {
         }
         if (hdr_end != std::string::npos) {
             size_t total = hdr_end + 4 + content_len;
-            if (content_len > (64ull << 20)) content_len = 64ull << 20;
-            total = hdr_end + 4 + content_len;
             if (data.size() >= total) break;
         }
     }
